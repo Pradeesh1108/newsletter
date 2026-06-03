@@ -1,0 +1,288 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "309272ad-7650-4f9e-9783-fabf5bfb78e3",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://newsapi.org/v2/everything",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "(OpenAI OR ChatGPT OR Anthropic OR Claude AI OR Gemini AI OR Google DeepMind OR DeepSeek OR Mistral AI)"
+            },
+            {
+              "name": "language",
+              "value": "en"
+            },
+            {
+              "name": "sortBy",
+              "value": "=publishedAt"
+            },
+            {
+              "name": "pageSize",
+              "value": "20"
+            },
+            {
+              "name": "apiKey",
+              "value": "Your NewsApi key here"
+            },
+            {
+              "name": "domain",
+              "value": "techcrunch.com,theverge.com,reuters.com,wired.com,venturebeat.com,arstechnica.com"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "423f345e-999a-4b7c-8f8e-b480fd3831e9",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const articles = $json.articles || [];\n\nlet prompt = `\nYou are a senior AI industry analyst and technology journalist.\n\nYour task is to analyze the provided news articles and create a professional AI news digest.\n\nInstructions:\n\n1. Review all articles carefully.\n2. Ignore:\n   - PyPI package releases\n   - SDK releases\n   - Developer tools\n   - Libraries\n   - Minor software updates\n   - Promotional content\n   - Duplicate articles\n\n3. Prioritize:\n   - OpenAI\n   - ChatGPT\n   - Sam Altman\n   - Anthropic\n   - Claude\n   - Google Gemini\n   - Google DeepMind\n   - DeepSeek\n   - Mistral AI\n   - AI Agents\n   - LLMs\n   - AI infrastructure\n   - AI chips\n   - AI regulations\n   - AI research breakthroughs\n   - Major AI investments\n   - Important AI product launches\n\n4. Select exactly 5 most important stories.\n\n5. Rank stories by importance.\n\n6. For each story:\n   - Generate a concise title.\n   - Generate a detailed summary.\n\nSummary Requirements:\n- Minimum 120 words.\n- Maximum 180 words.\n- Explain:\n  * What happened\n  * Which company is involved\n  * Key announcement\n  * Important context\n  * Potential impact\n\nWriting Style:\n- Professional\n- Neutral\n- News article style\n- No marketing language\n- No speculation\n\nDo not mention stories that were not selected.\n\nNews Articles:\n\n`;\n\narticles.forEach((article, index) => {\n    prompt += `\nArticle ${index + 1}\n\nTitle:\n${article.title || \"\"}\n\nDescription:\n${article.description || \"\"}\n\nSource:\n${article.source?.name || \"\"}\n\nPublished:\n${article.publishedAt || \"\"}\n\n-------------------------------------\n`;\n});\n\nreturn [{\n    json: {\n        prompt\n    }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "59dc2df7-3c88-445f-8e38-319c1c460182",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        608,
+        -160
+      ],
+      "id": "ff87d132-45a5-4b4e-9f5d-e9472e31ff81",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "62187bc3-fcab-4786-be97-0eb0830d27bc",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "N65feFOqq3yYNkjU",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"date\": \"string\",\n  \"top_stories\": [\n    {\n      \"title\": \"string\",\n      \"summary\": \"string\"\n    }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        752,
+        64
+      ],
+      "id": "5eba2eca-e286-45dd-bf7f-0b722a7fd8d1",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "const stories = $json.output.rankedStories || [];\n\nlet html = `\n<div style=\"font-family: Arial, sans-serif; max-width: 800px; margin: auto;\">\n  <h1>📰 Daily AI News Digest</h1>\n  <p>Top AI developments today</p>\n`;\n\nstories.forEach((story, index) => {\n  html += `\n    <div style=\"padding:15px; border:1px solid #ddd; margin-bottom:15px; border-radius:8px;\">\n      <h2>${index + 1}. ${story.title}</h2>\n      <p>${story.summary}</p>\n    </div>\n  `;\n});\n\nhtml += `</div>`;\n\nreturn [{\n  json: {\n    htmlEmail: html\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        -160
+      ],
+      "id": "ff50ece3-3075-49f6-af4d-15a5ff746d88",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer Your Resend API key here"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "from",
+              "value": "newsletter@pradeeshs.me"
+            },
+            {
+              "name": "to",
+              "value": "connectwithhariprasath@gmail.com"
+            },
+            {
+              "name": "subject",
+              "value": "📰 Daily AI News Digest"
+            },
+            {
+              "name": "html",
+              "value": "={{$json.htmlEmail}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1680,
+        -48
+      ],
+      "id": "0741f530-bb1e-48c8-ba44-5ec19cd4f44c",
+      "name": "HTTP Request1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5a220622-cdc9-4d6c-8e3d-4b46983c6f6a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "41873c316ef0ecc6995727a10e3c95a2394dbe9e236c1279b89d66a64970a907"
+  },
+  "nodeGroups": [],
+  "id": "Wvnyq9ykpRdxlUg5",
+  "tags": []
+}
